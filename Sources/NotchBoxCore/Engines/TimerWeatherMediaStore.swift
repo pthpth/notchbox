@@ -534,11 +534,28 @@ public final class NowPlayingAndLyricsStore: ObservableObject {
     private var tickTimer: Timer?
     private var isPolling = false
     private var mirrorPanel: NSPanel?
+    private var mirrorDelegate: MirrorWindowDelegate?
     private var captureSession: AVCaptureSession?
     private var distributedObservers: [NSObjectProtocol] = []
+    private var sleepObserver: NSObjectProtocol?
+
+    private final class MirrorWindowDelegate: NSObject, NSWindowDelegate {
+        let onClose: () -> Void
+        init(onClose: @escaping () -> Void) { self.onClose = onClose }
+        func windowWillClose(_ notification: Notification) { onClose() }
+    }
 
     public init() {
         installDistributedObservers()
+        sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.stopCameraMirror()
+            }
+        }
 
         pollTimer = Timer.scheduledTimer(withTimeInterval: 4.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -729,12 +746,29 @@ public final class NowPlayingAndLyricsStore: ObservableObject {
         }
     }
 
-    public func toggleCameraMirror() {
-        if let panel = mirrorPanel, panel.isVisible {
-            captureSession?.stopRunning()
-            captureSession = nil
-            panel.close()
+    public func stopCameraMirror() {
+        let session = captureSession
+        captureSession = nil
+        if let session {
+            DispatchQueue.global(qos: .userInitiated).async {
+                session.stopRunning()
+            }
+        }
+        if let panel = mirrorPanel {
+            panel.delegate = nil
             mirrorPanel = nil
+            mirrorDelegate = nil
+            if panel.isVisible {
+                panel.close()
+            }
+        } else {
+            mirrorDelegate = nil
+        }
+    }
+
+    public func toggleCameraMirror() {
+        if mirrorPanel != nil || captureSession != nil {
+            stopCameraMirror()
             return
         }
         let session = AVCaptureSession()
@@ -771,9 +805,16 @@ public final class NowPlayingAndLyricsStore: ObservableObject {
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.contentView = previewView
-        panel.orderFrontRegardless()
+        let delegate = MirrorWindowDelegate { [weak self] in
+            Task { @MainActor in
+                self?.stopCameraMirror()
+            }
+        }
+        panel.delegate = delegate
+        self.mirrorDelegate = delegate
         self.mirrorPanel = panel
         self.captureSession = session
+        panel.orderFrontRegardless()
         DispatchQueue.global(qos: .userInitiated).async {
             session.startRunning()
         }

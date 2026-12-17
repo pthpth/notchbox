@@ -88,7 +88,8 @@ public enum TransfersScanner {
     public static func scanDirectory(
         _ url: URL,
         previousSamples: [String: TransferSample] = [:],
-        now: Date = Date()
+        now: Date = Date(),
+        maxStaleAge: TimeInterval = 300
     ) -> (active: [TrackedTransfer], samples: [String: TransferSample]) {
         let fm = FileManager.default
         guard let entries = try? fm.contentsOfDirectory(
@@ -107,6 +108,13 @@ public enum TransfersScanner {
             let lowered = fileName.lowercased()
 
             guard let spec = supportedPartials.first(where: { lowered.hasSuffix($0.suffix) }) else {
+                continue
+            }
+
+            // Skip abandoned/orphaned partial files that haven't been modified recently.
+            if maxStaleAge > 0,
+               let modDate = (try? entryURL.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+               now.timeIntervalSince(modDate) > maxStaleAge {
                 continue
             }
 

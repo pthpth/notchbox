@@ -142,4 +142,21 @@ final class TransfersTests: XCTestCase {
         XCTAssertEqual(TransfersMonitor.formatSpeed(1_024), "1.0 KB/s")
         XCTAssertEqual(TransfersMonitor.formatSpeed(2_621_440), "2.5 MB/s")
     }
+
+    func testIgnoresStaleAbandonedPartialFiles() throws {
+        let dir = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let staleURL = dir.appendingPathComponent("Unconfirmed 12345.crdownload")
+        try Data(repeating: 0xAA, count: 4096).write(to: staleURL)
+        let tenMinsAgo = Date().addingTimeInterval(-600)
+        try FileManager.default.setAttributes([.modificationDate: tenMinsAgo], ofItemAtPath: staleURL.path)
+
+        let freshURL = dir.appendingPathComponent("active.crdownload")
+        try Data(repeating: 0xBB, count: 4096).write(to: freshURL)
+
+        let (active, _) = TransfersScanner.scanDirectory(dir, now: Date(), maxStaleAge: 300)
+        XCTAssertEqual(active.count, 1)
+        XCTAssertEqual(active.first?.name, "active")
+    }
 }
