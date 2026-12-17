@@ -169,6 +169,9 @@ public final class NotchWindowController: NSObject {
 
     private func updateMousePassthrough() {
         guard let panel else { return }
+        if NSEvent.pressedMouseButtons == 0 && NotchViewModel.shared.isDragTargetingNotch {
+            NotchViewModel.shared.isDragTargetingNotch = false
+        }
         let mouse = NSEvent.mouseLocation
         let hitRect = activeHitRectInScreen().insetBy(dx: -8, dy: -6)
         let inside = hitRect.contains(mouse)
@@ -232,6 +235,18 @@ public final class NotchWindowController: NSObject {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
+                self?.updateScreenAndFrame()
+            }
+        }
+
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.pointerInside = false
+                NotchViewModel.shared.isDragTargetingNotch = false
                 self?.updateScreenAndFrame()
             }
         }

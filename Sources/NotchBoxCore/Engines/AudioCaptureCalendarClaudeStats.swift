@@ -44,6 +44,11 @@ public final class AudioDeviceManager: ObservableObject {
         }
         if defaultInputID != 0 {
             isMicMuted = Self.getMute(deviceID: defaultInputID, scope: kAudioDevicePropertyScopeInput)
+        } else {
+            isMicMuted = false
+        }
+        if !isMicMuted {
+            LiveActivityCenter.shared.remove(id: "notchbox.micmute")
         }
     }
 
@@ -256,6 +261,15 @@ public final class CaptureManager: ObservableObject {
                     }
                 }
             }
+        }
+    }
+
+    public func stopVideoRecordingIfRunning() {
+        if isRecordingVideo, let proc = recordingProcess {
+            proc.interrupt()
+            isRecordingVideo = false
+            recordingProcess = nil
+            LiveActivityCenter.shared.remove(id: "notchbox.recording")
         }
     }
 

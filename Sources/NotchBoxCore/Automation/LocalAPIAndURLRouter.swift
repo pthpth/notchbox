@@ -151,8 +151,17 @@ public final class LocalAPIServer: ObservableObject {
             } else {
                 trailing = .badge("LIVE")
             }
+            let ttl = max(10, min(86_400, (bodyJSON["ttl"] as? Double) ?? 900))
             LiveActivityCenter.shared.upsert(
-                LiveActivityItem(id: "api.\(id)", label: label, symbolName: "bolt.horizontal.circle.fill", trailing: trailing, targetTab: .home, priority: 75)
+                LiveActivityItem(
+                    id: "api.\(id)",
+                    label: label,
+                    symbolName: "bolt.horizontal.circle.fill",
+                    trailing: trailing,
+                    targetTab: .home,
+                    priority: 75,
+                    expiresAt: Date().addingTimeInterval(ttl)
+                )
             )
             return makeHTTPResponse(status: 200, json: ["ok": true, "id": id])
 

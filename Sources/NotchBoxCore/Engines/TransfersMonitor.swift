@@ -112,8 +112,10 @@ public enum TransfersScanner {
             }
 
             // Skip abandoned/orphaned partial files that haven't been modified recently.
+            // For Safari `.download` directory bundles, inspect inner files too since macOS updates
+            // the payload file's mtime while the outer bundle directory mtime can remain unchanged.
             if maxStaleAge > 0,
-               let modDate = (try? entryURL.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+               let modDate = latestModificationDate(at: entryURL, isBundle: spec.isSafariBundle, fileManager: fm),
                now.timeIntervalSince(modDate) > maxStaleAge {
                 continue
             }
@@ -189,6 +191,27 @@ public enum TransfersScanner {
         }
 
         return (active, nextSamples)
+    }
+
+    private static func latestModificationDate(at url: URL, isBundle: Bool, fileManager: FileManager) -> Date? {
+        var latest = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        if isBundle,
+           let enumerator = fileManager.enumerator(
+               at: url,
+               includingPropertiesForKeys: [.contentModificationDateKey],
+               options: [.skipsHiddenFiles]
+           ) {
+            for case let childURL as URL in enumerator {
+                if let childDate = (try? childURL.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate {
+                    if let cur = latest {
+                        if childDate > cur { latest = childDate }
+                    } else {
+                        latest = childDate
+                    }
+                }
+            }
+        }
+        return latest
     }
 
     private static func stripSuffix(_ name: String, suffix: String) -> String {

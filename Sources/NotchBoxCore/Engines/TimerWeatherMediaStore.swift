@@ -72,6 +72,15 @@ public final class TimerStore: ObservableObject {
                 self?.onSecondTick()
             }
         }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.stopAmbient()
+            }
+        }
     }
 
     public func startCountdown(minutes: Int, phase: PomodoroPhase = .idle) {

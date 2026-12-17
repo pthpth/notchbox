@@ -50,6 +50,11 @@ final class NotchBoxAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        NowPlayingAndLyricsStore.shared.stopCameraMirror()
+        TimerStore.shared.setKeepAwake(enabled: false)
+        TimerStore.shared.stopAmbient()
+        CaptureManager.shared.stopVideoRecordingIfRunning()
+        TransfersMonitor.shared.stop()
         LocalAPIServer.shared.stop()
         HotKeyManager.shared.unregisterAll()
         NotchWindowController.shared.stop()

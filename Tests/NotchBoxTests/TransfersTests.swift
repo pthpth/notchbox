@@ -158,5 +158,15 @@ final class TransfersTests: XCTestCase {
         let (active, _) = TransfersScanner.scanDirectory(dir, now: Date(), maxStaleAge: 300)
         XCTAssertEqual(active.count, 1)
         XCTAssertEqual(active.first?.name, "active")
+
+        // Safari .download bundle with an old outer directory mtime but a freshly written inner payload must still be tracked.
+        let bundleURL = dir.appendingPathComponent("BigArchive.zip.download", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundleURL, withIntermediateDirectories: true)
+        let innerPayload = bundleURL.appendingPathComponent("BigArchive.zip")
+        try Data(repeating: 0xCC, count: 8192).write(to: innerPayload)
+        try FileManager.default.setAttributes([.modificationDate: tenMinsAgo], ofItemAtPath: bundleURL.path)
+
+        let (activeWithBundle, _) = TransfersScanner.scanDirectory(dir, now: Date(), maxStaleAge: 300)
+        XCTAssertTrue(activeWithBundle.contains(where: { $0.name == "BigArchive.zip" }))
     }
 }
